@@ -137,7 +137,7 @@ body[data-view=admin] .pub,body[data-view=admin] #panel{display:none!important}
   async function load() {
     let U, B, G, D, R0, RD0, RM0;
     try {
-      [U, B, G, D, R0, RD0] = (await Promise.all([
+      [U, B, G, D, R0, RD0, RM0] = (await Promise.all([
         dbq('users'), dbq('banned'),
         dbq('general', null, '&orderBy=%22$key%22&limitToLast=100'),
         dbq('dm'),
