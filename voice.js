@@ -17,6 +17,45 @@
   const INBOX_POLL_MS = 1000;
   const CONNECT_TIMEOUT_MS = 25000;
 
+  /* ---------- konuşma halkası ve mikrofon sesleri ---------- */
+  let ac = null;
+  const meters = new Map();
+  const ctx = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
+  function unmeter(uid) {
+    const m = meters.get(uid); if (!m) return;
+    meters.delete(uid); m.src.disconnect();
+    document.querySelectorAll('.av[data-uid="' + uid + '"]').forEach(e => e.classList.remove('speaking'));
+  }
+  function meter(uid, stream) {
+    unmeter(uid);
+    if (!stream || !stream.getAudioTracks().length) return;
+    try {
+      const src = ctx().createMediaStreamSource(stream), an = ac.createAnalyser();
+      an.fftSize = 512; src.connect(an);
+      meters.set(uid, { src, an, buf: new Uint8Array(an.fftSize), until: 0 });
+    } catch (e) { console.warn('[voice] ölçer', e); }
+  }
+  setInterval(() => meters.forEach((m, uid) => {
+    m.an.getByteTimeDomainData(m.buf);
+    let s = 0; for (const v of m.buf) s += (v - 128) * (v - 128);
+    if (Math.sqrt(s / m.buf.length) > 4) m.until = Date.now() + 250;
+    const on = Date.now() < m.until;
+    document.querySelectorAll('.av[data-uid="' + uid + '"]').forEach(e => e.classList.toggle('speaking', on));
+  }), 100);
+  // Kapatınca alçalan, açınca yükselen kısa "damla" sesi
+  function blip(muted) {
+    try {
+      const c = ctx();
+      (muted ? [740, 494, 370] : [392, 587, 880]).forEach((f, i) => {
+        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.055;
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.1);
+      });
+    } catch {}
+  }
+
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   function create(opt) {
@@ -119,7 +158,7 @@
           r.stream = e.streams[0] || new MediaStream([e.track]);
           remote.set(uid, r); pushScreen(uid); return;
         }
-        audio.srcObject = e.streams[0]; audio.play().catch(() => {});
+        audio.srcObject = e.streams[0]; audio.play().catch(() => {}); meter(uid, e.streams[0]);
       };
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed' && peers.get(uid) === p) {
@@ -134,7 +173,7 @@
     }
     function closePeer(uid) {
       const p = peers.get(uid); if (!p) return;
-      peers.delete(uid);
+      peers.delete(uid); unmeter(uid);
       try { p.pc.close(); } catch {}
       p.audio.srcObject = null; p.audio.remove();
       if (remote.delete(uid)) onScreen(uid, p.name, null);
@@ -311,6 +350,7 @@
       }
       me = { uid, name: String(getName() || 'Üye').slice(0, 80) || 'Üye', j: Date.now() };
       joined = true; const sid = ++session;
+      meter(uid, local);
       try {
         await api('voice/sig/' + uid, 'DELETE');                                  // eski sinyalleri sil
         await api(RP + '/' + uid, 'PUT', { n: me.name, t: Date.now(), j: me.j });
@@ -329,6 +369,7 @@
       const uid = me && me.uid;
       joined = false; session++;
       clearInterval(hb); hb = null;
+      if (uid) unmeter(uid);
       if (screenStream) { screenStream.getTracks().forEach(t => { t.onended = null; t.stop(); }); screenStream = null; onShare(false); }
       [...peers.keys()].forEach(closePeer);
       roomNow.clear(); seen.clear(); retryAt.clear(); processed.clear();
@@ -349,7 +390,7 @@
       } catch {}
     });
 
-    const setMuted = m => { if (local) local.getAudioTracks().forEach(t => { t.enabled = !m; }); };
+    const setMuted = m => { blip(m); if (local) local.getAudioTracks().forEach(t => { t.enabled = !m; }); };
     return { join, leave, setMuted, startShare, stopShare, isSharing: () => !!screenStream, isJoined: () => joined, isListenOnly: () => listenOnly };
   }
 

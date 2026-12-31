@@ -822,7 +822,7 @@ function badgeFor(uid) {
   if (d && d.n) {
     const s = document.createElement('span'); s.className = 'rk';
     const c = /^#[0-9a-f]{6}$/i.test(d.c || '') ? d.c : '#c9a45c';
-    s.style.color = c; s.style.background = c + '26'; s.textContent = d.n; f.append(s);
+    s.style.color = c; s.style.background = c + '26'; if (c === '#000001') s.classList.add('rgb'); s.textContent = d.n; f.append(s);
   }
   return f;
 }
@@ -1232,6 +1232,7 @@ function savePhotoCache() {
   try { const o = {}; Object.keys(photoCache).forEach(k => { o[k] = { v: photoVer[k], s: photoCache[k] }; }); localStorage.setItem('mc_ph', JSON.stringify(o)); } catch {}
 }
 function paintAv(el, uid, name) {
+  el.dataset.uid = uid || '';
   const src = uid && photoCache[uid];
   el.textContent = '';
   if (src) { const i = document.createElement('img'); i.src = src; i.alt = ''; el.append(i); el.classList.add('has-img'); }
@@ -1626,8 +1627,9 @@ loadRead(); refreshUI(); route(); applyLoc(); ensureLoc(); registerSW();
     const on = voice.isJoined();
     card.users.innerHTML = '';
     if (on) list.forEach(p => {
-      const li = document.createElement('li'), dot = document.createElement('i'), nm = document.createElement('b'), st = document.createElement('small');
+      const li = document.createElement('li'), dot = document.createElement('div'), nm = document.createElement('b'), st = document.createElement('small');
       nm.textContent = p.name;
+      dot.className = 'av av-sm'; paintAv(dot, p.uid, p.name);
       st.textContent = p.me ? 'sen' : (stateTr[p.state] || p.state);
       if (p.me || p.state === 'connected') li.className = 'ok';
       li.append(dot, nm, st); card.users.append(li);

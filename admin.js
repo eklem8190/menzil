@@ -195,6 +195,14 @@ body[data-view=admin] .pub,body[data-view=admin] #panel{display:none!important}
       const c = /^#[0-9a-f]{6}$/i.test(RD[id].c || '') ? RD[id].c : '#c9a45c';
       const chip = document.createElement('span'); chip.className = 'rk'; chip.style.color = c; chip.style.background = c + '26';
       chip.append(RD[id].n);
+      if (c === '#000001') chip.classList.add('rgb');
+      const save = async body => { try { await dbq('rankdefs/' + id, { method: 'PATCH', body: JSON.stringify(body) }); load(); } catch { toast('Rütbe güncellenemedi'); } };
+      const tool = (t, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = title; b.onclick = fn; chip.append(b); };
+      const pick = document.createElement('input'); pick.type = 'color'; pick.title = 'Renk seç'; pick.value = c === '#000001' ? '#c9a45c' : c;
+      pick.style.cssText = 'width:20px;height:18px;border:0;padding:0;background:none;margin-left:6px;vertical-align:middle';
+      pick.onchange = () => save({ c: pick.value }); chip.append(pick);
+      tool('🌈', 'RGB aç/kapat', () => save({ c: c === '#000001' ? '#c9a45c' : '#000001' }));
+      tool('✎', 'Adını değiştir', () => { const n = (prompt('Yeni rütbe adı', RD[id].n) || '').trim().slice(0, 30); if (n) save({ n }); });
       const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Rütbeyi sil';
       x.onclick = async () => {
         if (!confirm('"' + RD[id].n + '" rütbesi silinecek ve bu rütbedeki üyeler rütbesiz kalacak. Emin misin?')) return;
