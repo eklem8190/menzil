@@ -1,4 +1,4 @@
-/* extras.js — temalar, konuşma halkası ve Panelim için İlahiler Playlist oynatıcısı (MP3/MP4 destekli) */
+/* extras.js — temalar, konuşma halkası, İlahiler Playlist (ilahi1-5.mp4), mikrofon kapalı rozeti ve yeni ses efektleri */
 (function () {
   // ---- TEMALAR (RGB kaldırıldı) ----
   const T = {
@@ -23,7 +23,26 @@
   });
 
   css += `
+.av{position:relative}
 .av.speaking{box-shadow:0 0 0 3px #23c55e,0 0 12px #23c55e!important}
+.av.is-muted::after{
+  content:'🔇';
+  position:absolute;right:-3px;bottom:-3px;
+  width:18px;height:18px;border-radius:50%;
+  background:#e5484d;color:#fff;font-size:9px;
+  display:grid;place-items:center;
+  border:2px solid var(--solid,#111);
+  box-shadow:0 2px 6px rgba(0,0,0,.35);
+  pointer-events:none;
+}
+.mic-off-badge{
+  display:inline-grid;place-items:center;
+  width:18px;height:18px;border-radius:50%;
+  background:#e5484d;color:#fff;font-size:10px;line-height:1;
+  margin-left:5px;vertical-align:middle;
+  box-shadow:0 0 0 2px var(--solid,#111);
+  flex:none;
+}
 #thSel{background:var(--solid);color:var(--text);border:1px solid var(--line-2);border-radius:10px;padding:6px;max-width:130px}
 
 /* ---- İLAHİLER PLAYLİST ---- */
@@ -77,6 +96,83 @@ body.light .ilahi-now{background:rgba(24,35,30,.04)}
   }
   sel.onchange = () => { cur = sel.value; try { localStorage.setItem('mcTheme', cur); } catch {} apply(); };
   apply();
+
+  // ---- YENİ BİLDİRİM VE MİKROFON SES EFEKTLERİ ----
+  let actx = null;
+  function getCtx() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) actx = new AC();
+    }
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  }
+
+  function tone(freq, endFreq, dur, type = 'sine', vol = 0.09, delay = 0) {
+    const c = getCtx();
+    if (!c) return;
+    const now = c.currentTime + delay;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, now);
+    if (endFreq && endFreq !== freq) {
+      o.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+    }
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(now); o.stop(now + dur + 0.02);
+  }
+
+  window.playSfx = {
+    micOff: () => {
+      tone(520, 420, 0.09, 'triangle', 0.09, 0);
+      tone(370, 260, 0.13, 'sine', 0.09, 0.08);
+    },
+    micOn: () => {
+      tone(340, 460, 0.09, 'triangle', 0.09, 0);
+      tone(520, 680, 0.13, 'sine', 0.09, 0.08);
+    },
+    notify: () => {
+      tone(587.33, 587.33, 0.11, 'sine', 0.075, 0);
+      tone(880, 880, 0.18, 'sine', 0.07, 0.09);
+    },
+    join: () => {
+      tone(440, 554.37, 0.1, 'sine', 0.08, 0);
+      tone(659.25, 880, 0.16, 'sine', 0.07, 0.08);
+    },
+    leave: () => {
+      tone(493.88, 392, 0.12, 'sine', 0.08, 0);
+      tone(329.63, 261.63, 0.16, 'sine', 0.07, 0.09);
+    }
+  };
+
+  let localMuted = false;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button, [role="button"]');
+    if (!b) return;
+    const label = (b.id + ' ' + (b.title || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.textContent || '')).toLowerCase();
+    if (/(mute|mikrofon|mic)/i.test(label) && !/ilahi|ilmute/i.test(label)) {
+      localMuted = !localMuted;
+      if (localMuted) window.playSfx.micOff();
+      else window.playSfx.micOn();
+    }
+  }, true);
+
+  setInterval(() => {
+    document.querySelectorAll('.av').forEach(av => {
+      const box = av.closest('li, .member, .user, .v-user, .voice-user, .peer') || av.parentElement;
+      if (!box) return;
+      const muted = box.classList.contains('muted') ||
+                    box.dataset.muted === 'true' ||
+                    box.dataset.muted === '1' ||
+                    av.dataset.muted === 'true' ||
+                    !!box.querySelector('.muted, [data-muted="true"]');
+      av.classList.toggle('is-muted', muted);
+    });
+  }, 500);
 
   // ---- İLAHİLER PLAYLİST (GitHub ilahiler/ klasöründeki 5 dosya) ----
   const PLAYLIST = [
