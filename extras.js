@@ -78,13 +78,13 @@ body.light .ilahi-now{background:rgba(24,35,30,.04)}
   sel.onchange = () => { cur = sel.value; try { localStorage.setItem('mcTheme', cur); } catch {} apply(); };
   apply();
 
-  // ---- İLAHİLER PLAYLİST (Yüklediğin 5 dosya) ----
+  // ---- İLAHİLER PLAYLİST (GitHub ilahiler/ klasöründeki 5 dosya) ----
   const PLAYLIST = [
-    { title: 'Menzilin Sultanı', artist: 'Grup Fakih', src: 'ilahiler/menzil 2026-12-31 at 8.10.04 PM.mp4', dur: '—' },
-    { title: 'Koy Bizide Cennetine', artist: 'Abdurrahman Önül', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.01.54 PM.mp4', dur: '—' },
-    { title: 'İlahi 3', artist: 'İlahiler', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.10.02 PM.mp4', dur: '—' },
-    { title: 'İlahi 4', artist: 'İlahiler', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.10.04 PM.mp4', dur: '—' },
-    { title: 'İlahi 5', artist: 'İlahiler', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.10.06 PM.mp4', dur: '—' }
+    { title: 'Menzilin Sultanı', artist: 'Grup Fakih', src: 'ilahiler/ilahi1.mp4', dur: '—' },
+    { title: 'Koy Bizide Cennetine', artist: 'Abdurrahman Önül', src: 'ilahiler/ilahi2.mp4', dur: '—' },
+    { title: 'İlahi 3', artist: 'İlahiler', src: 'ilahiler/ilahi3.mp4', dur: '—' },
+    { title: 'İlahi 4', artist: 'İlahiler', src: 'ilahiler/ilahi4.mp4', dur: '—' },
+    { title: 'İlahi 5', artist: 'İlahiler', src: 'ilahiler/ilahi5.mp4', dur: '—' }
   ];
 
   const panel = document.getElementById('panel');
