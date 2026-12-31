@@ -78,12 +78,13 @@ body.light .ilahi-now{background:rgba(24,35,30,.04)}
   sel.onchange = () => { cur = sel.value; try { localStorage.setItem('mcTheme', cur); } catch {} apply(); };
   apply();
 
-  // ---- İLAHİLER PLAYLİST (MP3 / MP4) ----
+  // ---- İLAHİLER PLAYLİST (Yüklediğin 5 dosya) ----
   const PLAYLIST = [
-    { title: 'Koy Bizide Cennetine', artist: 'İlahi', src: 'ilahiler/koy-bizide-cennetine.mp4', dur: '—' },
-    { title: 'Tala\'al Bedru Aleyna', artist: 'İlahi', src: 'ilahiler/talaal-bedru.mp3', dur: '—' },
-    { title: 'Aşkın Aldı Benden Beni', artist: 'Yunus Emre', src: 'ilahiler/askin-aldi.mp3', dur: '—' },
-    { title: 'Sordum Sarı Çiçeğe', artist: 'Yunus Emre', src: 'ilahiler/sordum-sari.mp3', dur: '—' }
+    { title: 'Menzilin Sultanı', artist: 'Grup Fakih', src: 'ilahiler/menzil 2026-12-31 at 8.10.04 PM.mp4', dur: '—' },
+    { title: 'Koy Bizide Cennetine', artist: 'Abdurrahman Önül', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.01.54 PM.mp4', dur: '—' },
+    { title: 'İlahi 3', artist: 'İlahiler', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.10.02 PM.mp4', dur: '—' },
+    { title: 'İlahi 4', artist: 'İlahiler', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.10.04 PM.mp4', dur: '—' },
+    { title: 'İlahi 5', artist: 'İlahiler', src: 'ilahiler/WhatsApp Audio 2026-12-31 at 8.10.06 PM.mp4', dur: '—' }
   ];
 
   const panel = document.getElementById('panel');
@@ -175,7 +176,7 @@ body.light .ilahi-now{background:rgba(24,35,30,.04)}
     q('#ilTitle').textContent = item.title;
     q('#ilArtist').textContent = item.artist || 'İlahiler';
     q('#ilSeek').value = 0; q('#ilCur').textContent = '0:00'; q('#ilDur').textContent = '0:00';
-    audio.src = item.src;
+    audio.src = encodeURI(item.src);
     renderList();
     if (autoPlay) audio.play().catch(() => { q('#ilErr').textContent = 'Ses dosyası bulunamadı: ' + item.src; });
   }
