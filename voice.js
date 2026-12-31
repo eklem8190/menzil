@@ -158,7 +158,13 @@
           r.stream = e.streams[0] || new MediaStream([e.track]);
           remote.set(uid, r); pushScreen(uid); return;
         }
-        audio.srcObject = e.streams[0]; audio.play().catch(() => {}); meter(uid, e.streams[0]);
+        const s = e.streams[0] || new MediaStream([e.track]);
+        if (p.micId && p.micId !== s.id) {            // ekran paylaşımının sesi: ayrı çalar
+          if (!p.saudio) { p.saudio = document.createElement('audio'); p.saudio.autoplay = true; container.appendChild(p.saudio); }
+          p.saudio.srcObject = s; p.saudio.play().catch(() => {}); return;
+        }
+        p.micId = s.id;
+        audio.srcObject = s; audio.play().catch(() => {}); meter(uid, s);
       };
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed' && peers.get(uid) === p) {
@@ -176,6 +182,7 @@
       peers.delete(uid); unmeter(uid);
       try { p.pc.close(); } catch {}
       p.audio.srcObject = null; p.audio.remove();
+      if (p.saudio) { p.saudio.srcObject = null; p.saudio.remove(); }
       if (remote.delete(uid)) onScreen(uid, p.name, null);
     }
     /* ---------- ekran paylaşımı ---------- */
@@ -192,8 +199,13 @@
       const t = screenStream.getVideoTracks()[0]; if (!t) return;
       p.shared = true;
       try {
+        const a = screenStream.getAudioTracks()[0];
+        let fresh = false;
         if (p.sender) await p.sender.replaceTrack(t);
-        else { p.sender = p.pc.addTrack(t, screenStream); await renegotiate(p); }
+        else { p.sender = p.pc.addTrack(t, screenStream); fresh = true; }
+        if (p.asender) await p.asender.replaceTrack(a || null);
+        else if (a) { p.asender = p.pc.addTrack(a, screenStream); fresh = true; }
+        if (fresh) await renegotiate(p);
         await sendRaw(p.uid, 's', '1');
       } catch (e) { p.shared = false; console.warn('[voice] paylaşım', e); }
     }
@@ -201,7 +213,9 @@
       if (!joined) throw new Error('Önce sesli odaya katıl');
       if (screenStream) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error('Bu cihaz ekran paylaşımını desteklemiyor');
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 15, max: 30 } }, audio: false });
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, systemAudio: 'include' });
+      if (!s.getAudioTracks().length) onStatus('Ekran sessiz paylaşılıyor. Ses için Chrome/Edge kullan ve "Sesi de paylaş" seçeneğini aç.');
       const t = s.getVideoTracks()[0];
       if (!t) { s.getTracks().forEach(x => x.stop()); throw new Error('Ekran alınamadı'); }
       screenStream = s;
@@ -216,7 +230,7 @@
       for (const p of peers.values()) {
         if (!p.shared) continue;
         p.shared = false;
-        try { if (p.sender) await p.sender.replaceTrack(null); } catch {}
+        try { if (p.sender) await p.sender.replaceTrack(null); if (p.asender) await p.asender.replaceTrack(null); } catch {}
         if (me) sendRaw(p.uid, 's', '0').catch(() => {});
       }
       onShare(false);
