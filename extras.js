@@ -1,6 +1,6 @@
-/* extras.js — temalar, sadece admin panelinde gerçek RGB aydınlatma, RGB rütbe, konuşma halkası */
+/* extras.js — temalar, konuşma halkası ve Panelim için İlahiler Playlist oynatıcısı (MP3/MP4 destekli) */
 (function () {
-  // ad: [açık mı, zemin, yüzey, düz, vurgu, yumuşak vurgu, yeşil]
+  // ---- TEMALAR (RGB kaldırıldı) ----
   const T = {
     'Klasik': [0], 'Aydınlık': [1],
     'Gece Mavisi': [0,'#0a1020','#152038','#131d33','#6ea8fe','#c4dcff','#3fb7a0'],
@@ -23,116 +23,51 @@
   });
 
   css += `
-@property --h{syntax:'<number>';inherits:true;initial-value:0}
-@keyframes rgbh{to{--h:360}}
+.av.speaking{box-shadow:0 0 0 3px #23c55e,0 0 12px #23c55e!important}
+#thSel{background:var(--solid);color:var(--text);border:1px solid var(--line-2);border-radius:10px;padding:6px;max-width:130px}
 
-/* SADECE ADMİN PANELİNDE AKTİF GERÇEK RGB AYDINLATMA */
-body[data-view="admin"]{
-  --bg:#06070a;
-  --surface:rgba(14,16,24,.82);
-  --surface-2:rgba(20,22,34,.86);
-  --solid:#0c0e16;
-  --accent:hsl(var(--h) 100% 62%);
-  --accent-soft:hsl(calc(var(--h) + 70) 100% 78%);
-  --line:hsl(var(--h) 95% 58% / .32);
-  --line-2:hsl(calc(var(--h) + 70) 95% 60% / .6);
-  --green:hsl(calc(var(--h) + 140) 95% 58%);
-  animation:rgbh 4s linear infinite;
-}
-
-body[data-view="admin"] .orb-a{background:hsl(var(--h) 100% 55%);opacity:.3;filter:blur(100px)}
-body[data-view="admin"] .orb-b{background:hsl(calc(var(--h) + 160) 100% 55%);opacity:.3;filter:blur(100px)}
-
-body[data-view="admin"] .progress{
-  background:linear-gradient(90deg, hsl(var(--h) 100% 60%), hsl(calc(var(--h) + 90) 100% 60%), hsl(calc(var(--h) + 180) 100% 60%));
-  box-shadow:0 0 12px hsl(var(--h) 100% 60%), 0 0 24px hsl(calc(var(--h) + 90) 100% 50%);
-}
-
-/* Ekran kenarlarında dönen RGB ambiyans çerçevesi */
-body[data-view="admin"]::after{
-  content:'';position:fixed;inset:0;pointer-events:none;z-index:9998;
-  box-shadow:
-    inset 0 0 20px 2px hsl(var(--h) 100% 55% / .6),
-    inset 0 0 70px 8px hsl(calc(var(--h) + 120) 100% 50% / .25);
-}
-
-/* Admin paneli kartları, butonlar, listeler ve inputlar */
-body[data-view="admin"] :is(.glass, .box, .btn, .icon-btn, #thSel, input, .av, header, .stat, .alist li, .alist select, .rkadd input[type=text], .rkadd input[type=color], .modal){
-  border-color:hsl(var(--h) 100% 60% / .7)!important;
-  box-shadow:
-    0 0 8px hsl(var(--h) 100% 55% / .28),
-    0 0 22px hsl(calc(var(--h) + 80) 100% 50% / .18),
-    inset 0 0 12px hsl(var(--h) 100% 60% / .08);
-  transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease;
-}
-
-body[data-view="admin"] :is(.btn, .icon-btn, .stat, .alist li):hover{
-  border-color:hsl(calc(var(--h) + 40) 100% 72%)!important;
-  box-shadow:
-    0 0 14px hsl(var(--h) 100% 60% / .7),
-    0 0 34px hsl(calc(var(--h) + 90) 100% 55% / .48),
-    inset 0 0 16px hsl(calc(var(--h) + 40) 100% 70% / .18);
-}
-
-/* Admin başlık ve sayılar */
-body[data-view="admin"] :is(h1, h2, h3, .stat b, .logo b){
-  color:hsl(var(--h) 100% 78%);
-  text-shadow:
-    0 0 10px hsl(var(--h) 100% 55% / .75),
-    0 0 28px hsl(calc(var(--h) + 70) 100% 50% / .5);
-}
-
-/* Banlı üyeler kırmızı uyarı çerçevesini korusun */
-body[data-view="admin"] .alist li.ban{
-  border-color:rgba(255,75,75,.85)!important;
-  box-shadow:0 0 12px rgba(255,60,60,.4)!important;
-}
-
-body[data-view="admin"] :is(.btn.primary, .btn.green){
-  background:linear-gradient(135deg, hsl(var(--h) 92% 48%), hsl(calc(var(--h) + 80) 92% 42%))!important;
-  color:#fff!important;
-  text-shadow:0 1px 3px rgba(0,0,0,.65);
-  border-color:hsl(calc(var(--h) + 40) 100% 75%)!important;
-}
-
-/* Konuşma halkası */
-.av.speaking{
-  box-shadow:0 0 0 3px #23c55e, 0 0 14px #23c55e, 0 0 24px rgba(35,197,94,.6)!important;
-}
-
-/* Akıcı RGB Rütbe Etiketi */
-.rk.rgb{
-  color:#fff!important;
-  border-color:rgba(255,255,255,.45)!important;
-  background:linear-gradient(90deg, #ff2e63, #ff9a00, #23c55e, #00d2ff, #7a5cff, #ff2e63)!important;
-  background-size:300% 100%!important;
-  text-shadow:0 1px 3px rgba(0,0,0,.85);
-  box-shadow:0 0 10px rgba(255,46,99,.55), 0 0 18px rgba(0,210,255,.45);
-  animation:rgbm 2.2s linear infinite;
-}
-@keyframes rgbm{
-  0%{background-position:0% 50%}
-  100%{background-position:300% 50%}
-}
-
-#thSel{
-  background:var(--solid);
-  color:var(--text);
-  border:1px solid var(--line-2);
-  border-radius:10px;
-  padding:6px;
-  max-width:130px;
-}
+/* ---- İLAHİLER PLAYLİST ---- */
+.ilahi-card{margin-top:18px;padding:24px 26px}
+.ilahi-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.ilahi-head h3{font-family:'Amiri',serif;font-size:1.55rem;margin:0}
+.ilahi-head small{color:var(--muted);font-size:.78rem}
+.ilahi-now{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin-bottom:14px}
+body.light .ilahi-now{background:rgba(24,35,30,.04)}
+.ilahi-disc{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--green));color:#121007;font-size:1.2rem;flex:none;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.ilahi-disc.spin{animation:ilSpin 6s linear infinite}
+@keyframes ilSpin{to{transform:rotate(360deg)}}
+.ilahi-meta{flex:1;min-width:0}
+.ilahi-meta b{display:block;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ilahi-meta span{display:block;color:var(--muted);font-size:.76rem;margin-top:2px}
+.ilahi-seek-wrap{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:.74rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.ilahi-seek-wrap input[type=range],.ilahi-vol input[type=range]{flex:1;accent-color:var(--accent);cursor:pointer;height:5px}
+.ilahi-controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.ilahi-btns{display:flex;align-items:center;gap:8px}
+.ilahi-btns .icon-btn{width:40px;height:40px;font-size:1rem}
+.ilahi-btns .play-btn{width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--accent),#b9853a);color:#1b1407;font-size:1.15rem;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.22);transition:transform .2s}
+.ilahi-btns .play-btn:hover{transform:scale(1.06)}
+.ilahi-vol{display:flex;align-items:center;gap:8px;min-width:150px;flex:1;max-width:220px}
+.ilahi-list{list-style:none;display:flex;flex-direction:column;gap:6px;max-height:240px;overflow:auto;padding-right:2px}
+.ilahi-list li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);cursor:pointer;transition:.2s;font-size:.88rem}
+.ilahi-list li:hover{background:rgba(217,174,99,.07);border-color:var(--line-2)}
+.ilahi-list li.active{background:rgba(217,174,99,.14);border-color:var(--accent);color:var(--text)}
+.ilahi-list li .num{width:22px;color:var(--muted);font-size:.76rem;text-align:center;flex:none}
+.ilahi-list li.active .num{color:var(--accent);font-weight:700}
+.ilahi-list li .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ilahi-list li .dur{color:var(--muted);font-size:.74rem;flex:none}
+.ilahi-err{font-size:.76rem;color:#e59b7e;margin-top:6px;min-height:1em}
+@media(max-width:560px){.ilahi-controls{justify-content:center}.ilahi-vol{max-width:100%;width:100%}}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.append(st);
 
+  // ---- TEMA SEÇİCİ ----
   const read = () => { try { return localStorage.getItem('mcTheme'); } catch { return null; } };
   const btn = document.getElementById('themeBtn');
   let cur = read() || (document.body.classList.contains('light') ? 'Aydınlık' : 'Klasik');
   if (!T[cur]) cur = 'Klasik';
   const sel = document.createElement('select'); sel.id = 'thSel'; sel.title = 'Tema seç'; sel.setAttribute('aria-label', 'Tema seç');
   names.forEach(n => sel.add(new Option(n, n)));
-  btn.replaceWith(sel);
+  if (btn) btn.replaceWith(sel);
 
   function apply() {
     if (!T[cur]) cur = 'Klasik';
@@ -142,4 +77,165 @@ body[data-view="admin"] :is(.btn.primary, .btn.green){
   }
   sel.onchange = () => { cur = sel.value; try { localStorage.setItem('mcTheme', cur); } catch {} apply(); };
   apply();
+
+  // ---- İLAHİLER PLAYLİST (MP3 / MP4) ----
+  const PLAYLIST = [
+    { title: 'Koy Bizide Cennetine', artist: 'İlahi', src: 'ilahiler/koy-bizide-cennetine.mp4', dur: '—' },
+    { title: 'Tala\'al Bedru Aleyna', artist: 'İlahi', src: 'ilahiler/talaal-bedru.mp3', dur: '—' },
+    { title: 'Aşkın Aldı Benden Beni', artist: 'Yunus Emre', src: 'ilahiler/askin-aldi.mp3', dur: '—' },
+    { title: 'Sordum Sarı Çiçeğe', artist: 'Yunus Emre', src: 'ilahiler/sordum-sari.mp3', dur: '—' }
+  ];
+
+  const panel = document.getElementById('panel');
+  if (!panel || !PLAYLIST.length) return;
+
+  const card = document.createElement('section');
+  card.className = 'glass box ilahi-card';
+  card.id = 'ilahiBox';
+  card.setAttribute('aria-label', 'İlahiler oynatıcısı');
+  card.innerHTML = `
+    <div class="ilahi-head">
+      <div><h3>İlahiler</h3><small>Panelde gezinirken kesintisiz dinle</small></div>
+      <small id="ilCount">${PLAYLIST.length} parça</small>
+    </div>
+    <div class="ilahi-now">
+      <div class="ilahi-disc" id="ilDisc" aria-hidden="true">♪</div>
+      <div class="ilahi-meta"><b id="ilTitle">Bir ilahi seç</b><span id="ilArtist">Hazır</span></div>
+    </div>
+    <div class="ilahi-seek-wrap">
+      <span id="ilCur">0:00</span>
+      <input type="range" id="ilSeek" min="0" max="100" value="0" aria-label="Süre çubuğu">
+      <span id="ilDur">0:00</span>
+    </div>
+    <div class="ilahi-controls">
+      <div class="ilahi-btns">
+        <button class="icon-btn" type="button" id="ilPrev" title="Önceki" aria-label="Önceki">⏮</button>
+        <button class="play-btn" type="button" id="ilPlay" title="Oynat / Durdur" aria-label="Oynat">▶</button>
+        <button class="icon-btn" type="button" id="ilNext" title="Sonraki" aria-label="Sonraki">⏭</button>
+      </div>
+      <div class="ilahi-vol">
+        <button class="icon-btn" type="button" id="ilMute" title="Sesi kapat / aç" aria-label="Sesi kapat">🔊</button>
+        <input type="range" id="ilVol" min="0" max="1" step="0.02" value="0.7" aria-label="Ses düzeyi">
+      </div>
+    </div>
+    <ul class="ilahi-list" id="ilList"></ul>
+    <div class="ilahi-err" id="ilErr" aria-live="polite"></div>
+  `;
+
+  const anchor = document.getElementById('voiceBox');
+  if (anchor) panel.insertBefore(card, anchor);
+  else panel.append(card);
+
+  const q = s => card.querySelector(s);
+  const audio = new Audio();
+  audio.preload = 'metadata';
+
+  const savedVol = (() => { try { const v = parseFloat(localStorage.getItem('mcIlVol')); return isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.7; } catch { return 0.7; } })();
+  audio.volume = savedVol;
+  q('#ilVol').value = savedVol;
+
+  let idx = 0, lastVol = savedVol || 0.7, seeking = false;
+
+  const fmt = s => {
+    if (!isFinite(s) || s < 0) return '0:00';
+    const m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return m + ':' + String(r).padStart(2, '0');
+  };
+
+  function renderList() {
+    const ul = q('#ilList'); ul.innerHTML = '';
+    PLAYLIST.forEach((p, i) => {
+      const li = document.createElement('li');
+      if (i === idx) li.className = 'active';
+      li.innerHTML = `<span class="num">${i === idx && !audio.paused ? '▶' : (i + 1)}</span><span class="title"></span><span class="dur">${p.dur || ''}</span>`;
+      li.querySelector('.title').textContent = p.title + (p.artist ? ' — ' + p.artist : '');
+      li.onclick = () => { load(i, true); };
+      ul.append(li);
+    });
+  }
+
+  function syncBtn() {
+    const playing = !audio.paused;
+    q('#ilPlay').textContent = playing ? '⏸' : '▶';
+    q('#ilPlay').setAttribute('aria-label', playing ? 'Durdur' : 'Oynat');
+    q('#ilDisc').classList.toggle('spin', playing);
+    renderList();
+  }
+
+  function syncMute() {
+    const m = audio.muted || audio.volume === 0;
+    q('#ilMute').textContent = m ? '🔇' : audio.volume < 0.45 ? '🔉' : '🔊';
+    q('#ilMute').setAttribute('aria-label', m ? 'Sesi aç' : 'Sesi kapat');
+  }
+
+  function load(i, autoPlay) {
+    idx = (i + PLAYLIST.length) % PLAYLIST.length;
+    const item = PLAYLIST[idx];
+    q('#ilErr').textContent = '';
+    q('#ilTitle').textContent = item.title;
+    q('#ilArtist').textContent = item.artist || 'İlahiler';
+    q('#ilSeek').value = 0; q('#ilCur').textContent = '0:00'; q('#ilDur').textContent = '0:00';
+    audio.src = item.src;
+    renderList();
+    if (autoPlay) audio.play().catch(() => { q('#ilErr').textContent = 'Ses dosyası bulunamadı: ' + item.src; });
+  }
+
+  q('#ilPlay').onclick = () => {
+    if (!audio.src) load(idx, true);
+    else if (audio.paused) audio.play().catch(() => { q('#ilErr').textContent = 'Ses dosyası bulunamadı: ' + PLAYLIST[idx].src; });
+    else audio.pause();
+  };
+  q('#ilPrev').onclick = () => load(idx - 1, true);
+  q('#ilNext').onclick = () => load(idx + 1, true);
+
+  q('#ilMute').onclick = () => {
+    if (audio.muted || audio.volume === 0) {
+      audio.muted = false;
+      audio.volume = lastVol > 0 ? lastVol : 0.7;
+      q('#ilVol').value = audio.volume;
+    } else {
+      lastVol = audio.volume;
+      audio.muted = true;
+    }
+    syncMute();
+  };
+
+  q('#ilVol').addEventListener('input', e => {
+    const v = parseFloat(e.target.value);
+    audio.volume = v;
+    audio.muted = v === 0;
+    if (v > 0) lastVol = v;
+    try { localStorage.setItem('mcIlVol', String(v)); } catch {}
+    syncMute();
+  });
+
+  q('#ilSeek').addEventListener('input', e => {
+    seeking = true;
+    if (isFinite(audio.duration)) q('#ilCur').textContent = fmt((e.target.value / 100) * audio.duration);
+  });
+  q('#ilSeek').addEventListener('change', e => {
+    if (isFinite(audio.duration)) audio.currentTime = (e.target.value / 100) * audio.duration;
+    seeking = false;
+  });
+
+  audio.addEventListener('play', syncBtn);
+  audio.addEventListener('pause', syncBtn);
+  audio.addEventListener('ended', () => load(idx + 1, true));
+  audio.addEventListener('loadedmetadata', () => {
+    q('#ilDur').textContent = fmt(audio.duration);
+    PLAYLIST[idx].dur = fmt(audio.duration);
+    renderList();
+  });
+  audio.addEventListener('timeupdate', () => {
+    if (seeking || !isFinite(audio.duration) || !audio.duration) return;
+    q('#ilCur').textContent = fmt(audio.currentTime);
+    q('#ilSeek').value = (audio.currentTime / audio.duration) * 100;
+  });
+  audio.addEventListener('error', () => {
+    if (audio.src) q('#ilErr').textContent = 'Ses dosyası yüklenemedi: ' + PLAYLIST[idx].src;
+    syncBtn();
+  });
+
+  load(0, false);
+  syncMute();
 })();
