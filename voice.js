@@ -1,23 +1,15 @@
-/* voice.js — Menzil Cemaati sesli oda (WebRTC + Firebase Realtime Database REST)
-   Klasik <script src="voice.js"></script> ile yüklenir, window.MCVoice oluşturur.
-   Veritabanı yolları (kurallarınla uyumlu):
-     voice/room/$uid                {n, t, j}
-     voice/sig/$to/$from/$id        {k, p, d}    k: "o" offer, "a" answer
-*/
+/* voice.js — Menzil Cemaati sesli oda (WebRTC + Firebase Realtime Database REST) */
 (function () {
   const ICE = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' }
-    // Bağlanamayan kullanıcılar olursa buraya TURN ekle:
-    // , { urls: 'turn:SUNUCU:3478', username: 'KULLANICI', credential: 'SIFRE' }
   ];
-  const STALE_MS = 45000;      // t değeri bu kadar süre değişmezse kişi odadan düşmüş sayılır
+  const STALE_MS = 45000;
   const HEARTBEAT_MS = 15000;
   const ROOM_POLL_MS = 3000;
   const INBOX_POLL_MS = 1000;
   const CONNECT_TIMEOUT_MS = 25000;
 
-  /* ---------- konuşma halkası ve mikrofon sesleri ---------- */
   let ac = null;
   const meters = new Map();
   const ctx = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; };
@@ -42,16 +34,26 @@
     const on = Date.now() < m.until;
     document.querySelectorAll('.av[data-uid="' + uid + '"]').forEach(e => e.classList.toggle('speaking', on));
   }), 100);
-  // Kapatınca alçalan, açınca yükselen kısa "damla" sesi
+
   function blip(muted) {
+    if (window.playSfx) {
+      if (muted) window.playSfx.micOff();
+      else window.playSfx.micOn();
+      return;
+    }
     try {
       const c = ctx();
-      (muted ? [740, 494, 370] : [392, 587, 880]).forEach((f, i) => {
-        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.055;
+      const notes = muted ? [[520, 420, 0, 0.09], [370, 260, 0.08, 0.13]] : [[340, 460, 0, 0.09], [520, 680, 0.08, 0.13]];
+      notes.forEach(([f1, f2, d, dur]) => {
+        const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
         o.type = 'triangle';
-        o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-        o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.1);
+        o.frequency.setValueAtTime(f1, t);
+        o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.11, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(t); o.stop(t + dur + 0.02);
       });
     } catch {}
   }
@@ -60,28 +62,21 @@
 
   function create(opt) {
     const {
-      base,            // () => 'https://....firebasedatabase.app'
-      getToken,        // async () => idToken
-      getUid,          // () => uid
-      getName,         // () => görünen ad
+      base, getToken, getUid, getName,
       container = document.body,
-      onStatus = () => {},
-      onPeers = () => {},
-      onScreen = () => {},     // (uid, name, stream|null) karşı tarafın ekran paylaşımı
-      onShare = () => {}       // (true|false) kendi paylaşımım başladı/bitti
+      onStatus = () => {}, onPeers = () => {}, onScreen = () => {}, onShare = () => {}
     } = opt;
     const RP = String(opt.roomPath || 'voice/room').replace(/\/$/, '');
 
-    let me = null, local = null, joined = false, joining = false, session = 0, listenOnly = false, screenStream = null;
+    let me = null, local = null, joined = false, joining = false, session = 0, listenOnly = false, screenStream = null, isMuted = false;
     let lastTok = '', hb = null, lastErrMsg = '', lastErrAt = 0;
-    const peers = new Map();      // uid -> {uid,name,j,pc,audio,created}
-    const roomNow = new Map();    // uid -> {n,t,j}  (canlı olanlar)
-    const seen = new Map();       // uid -> {t,j,at}
-    const retryAt = new Map();    // uid -> zaman
+    const peers = new Map();
+    const roomNow = new Map();
+    const seen = new Map();
+    const retryAt = new Map();
     const processed = new Set();
-    const remote = new Map();     // uid -> {on, stream}  (karşı tarafın ekranı)
+    const remote = new Map();
 
-    /* ---------- REST ---------- */
     async function api(path, method, body) {
       const t = await getToken(); lastTok = t;
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 10000);
@@ -107,17 +102,15 @@
       if (msg !== lastErrMsg || now - lastErrAt > 15000) { onStatus(msg); lastErrMsg = msg; lastErrAt = now; }
     }
 
-    /* ---------- yardımcılar ---------- */
     const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    // Sonradan katılan, öncekileri arar (aynı anda offer çakışması olmaz)
     const shouldInitiate = (uid, j) => me.j !== j ? me.j > j : me.uid > uid;
 
     function emit() {
       const list = [];
-      if (me) list.push({ uid: me.uid, name: me.name, state: 'bağlı', me: true });
+      if (me) list.push({ uid: me.uid, name: me.name, state: 'bağlı', me: true, muted: isMuted });
       roomNow.forEach((v, uid) => {
         const p = peers.get(uid);
-        list.push({ uid, name: (p && p.name) || v.n || 'Üye', state: p ? p.pc.connectionState : 'bekleniyor', me: false });
+        list.push({ uid, name: (p && p.name) || v.n || 'Üye', state: p ? p.pc.connectionState : 'bekleniyor', me: false, muted: !!v.m });
       });
       onPeers(list);
     }
@@ -135,7 +128,6 @@
 
     const send = (to, k, d) => api('voice/sig/' + to + '/' + me.uid + '/' + newId(), 'PUT',
       { k, p: JSON.stringify({ type: d.type, sdp: d.sdp }), d: Date.now() });
-
     const sendRaw = (to, k, str) => api('voice/sig/' + to + '/' + me.uid + '/' + newId(), 'PUT', { k, p: str, d: Date.now() });
 
     function pushScreen(uid) {
@@ -143,7 +135,6 @@
       onScreen(uid, (p && p.name) || 'Üye', r && r.on && r.stream ? r.stream : null);
     }
 
-    /* ---------- bağlantılar ---------- */
     function makePeer(uid, name, j) {
       closePeer(uid);
       const pc = new RTCPeerConnection({ iceServers: ICE });
@@ -159,7 +150,7 @@
           remote.set(uid, r); pushScreen(uid); return;
         }
         const s = e.streams[0] || new MediaStream([e.track]);
-        if (p.micId && p.micId !== s.id) {            // ekran paylaşımının sesi: ayrı çalar
+        if (p.micId && p.micId !== s.id) {
           if (!p.saudio) { p.saudio = document.createElement('audio'); p.saudio.autoplay = true; container.appendChild(p.saudio); }
           p.saudio.srcObject = s; p.saudio.play().catch(() => {}); return;
         }
@@ -185,7 +176,7 @@
       if (p.saudio) { p.saudio.srcObject = null; p.saudio.remove(); }
       if (remote.delete(uid)) onScreen(uid, p.name, null);
     }
-    /* ---------- ekran paylaşımı ---------- */
+
     async function renegotiate(p) {
       const pc = p.pc;
       if (pc.signalingState !== 'stable') { p.again = true; return; }
@@ -286,7 +277,6 @@
       }
     }
 
-    /* ---------- döngüler ---------- */
     async function pollInbox() {
       const box = await api('voice/sig/' + me.uid) || {};
       const msgs = [];
@@ -313,12 +303,11 @@
         if (uid === me.uid || !v || typeof v !== 'object' || typeof v.t !== 'number') continue;
         const s = seen.get(uid);
         if (!s || s.t !== v.t || s.j !== v.j) {
-          if (!s && Math.abs(now - v.t) > 5 * 60 * 1000) continue;   // eski hayalet kayıt
+          if (!s && Math.abs(now - v.t) > 5 * 60 * 1000) continue;
           seen.set(uid, { t: v.t, j: v.j, at: now });
           roomNow.set(uid, v);
         } else if (now - s.at < STALE_MS) roomNow.set(uid, v);
       }
-      // ayrılanları ve takılı kalanları kapat
       for (const [uid, p] of [...peers]) {
         const v = roomNow.get(uid);
         if (!v) { closePeer(uid); continue; }
@@ -329,7 +318,6 @@
           closePeer(uid); retryAt.set(uid, now + 3000);
         }
       }
-      // yeni gelenler: ben sonra katıldıysam ben ararım
       for (const [uid, v] of roomNow) {
         if (peers.has(uid) || (retryAt.get(uid) || 0) > now) continue;
         if (shouldInitiate(uid, v.j)) call(uid, v);
@@ -346,19 +334,17 @@
       })();
     }
 
-    /* ---------- dışa açık ---------- */
     async function join() {
       if (joined || joining) return;
       const uid = getUid();
       if (!uid) { onStatus('Önce giriş yapmalısın'); return; }
-      joining = true;
+      joining = true; isMuted = false;
       try {
         onStatus('Mikrofon izni isteniyor…');
         local = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false
         });
       } catch {
-        // Mikrofon yok / izin yok: boş akışla, yalnızca dinleme modunda katıl
         local = new MediaStream();
         listenOnly = true;
       }
@@ -366,13 +352,14 @@
       joined = true; const sid = ++session;
       meter(uid, local);
       try {
-        await api('voice/sig/' + uid, 'DELETE');                                  // eski sinyalleri sil
-        await api(RP + '/' + uid, 'PUT', { n: me.name, t: Date.now(), j: me.j });
+        await api('voice/sig/' + uid, 'DELETE');
+        await api(RP + '/' + uid, 'PUT', { n: me.name, t: Date.now(), j: me.j, m: false });
       } catch (e) {
         fail('Sesli odaya girilemedi', e); joining = false; await leave(); return;
       }
       joining = false;
-      hb = setInterval(() => api(RP + '/' + uid, 'PATCH', { t: Date.now() }).catch(() => {}), HEARTBEAT_MS);
+      if (window.playSfx) window.playSfx.join();
+      hb = setInterval(() => api(RP + '/' + uid, 'PATCH', { t: Date.now(), m: isMuted }).catch(() => {}), HEARTBEAT_MS);
       loop(pollInbox, INBOX_POLL_MS, sid, 'Gelen kutusu (voice/sig)');
       loop(pollRoom, ROOM_POLL_MS, sid, 'Oda listesi (voice/room)');
       onStatus(listenOnly ? 'Mikrofon bulunamadı veya izin verilmedi: sesli odaya yalnızca dinleyici olarak katıldın' : 'Sesli odaya katıldın');
@@ -381,6 +368,7 @@
 
     async function leave() {
       const uid = me && me.uid;
+      const wasJoined = joined;
       joined = false; session++;
       clearInterval(hb); hb = null;
       if (uid) unmeter(uid);
@@ -392,10 +380,11 @@
         await api(RP + '/' + uid, 'DELETE').catch(() => {});
         await api('voice/sig/' + uid, 'DELETE').catch(() => {});
       }
-      me = null; listenOnly = false; emit();
+      me = null; listenOnly = false; isMuted = false;
+      if (wasJoined && window.playSfx) window.playSfx.leave();
+      emit();
     }
 
-    // Sekme kapanırken odadan çık (REST'te onDisconnect yok)
     addEventListener('pagehide', () => {
       if (!joined || !me || !lastTok) return;
       try {
@@ -404,7 +393,13 @@
       } catch {}
     });
 
-    const setMuted = m => { blip(m); if (local) local.getAudioTracks().forEach(t => { t.enabled = !m; }); };
+    const setMuted = m => {
+      isMuted = !!m;
+      blip(isMuted);
+      if (local) local.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
+      if (joined && me) api(RP + '/' + me.uid, 'PATCH', { m: isMuted, t: Date.now() }).catch(() => {});
+      emit();
+    };
     return { join, leave, setMuted, startShare, stopShare, isSharing: () => !!screenStream, isJoined: () => joined, isListenOnly: () => listenOnly };
   }
 
